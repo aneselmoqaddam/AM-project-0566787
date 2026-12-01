@@ -1,4 +1,7 @@
-# Hypothesis
+# Project: Advanced Mathematics for Business & Technology
+
+
+## Hypothesis
 
 
 ## Methodology
