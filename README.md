@@ -1,0 +1,19 @@
+# Hypothesis
+
+
+## Methodology
+
+
+## Data sources
+
+
+## Analyses
+
+
+## Findings
+
+
+## Repository structure
+
+
+## Website URL
