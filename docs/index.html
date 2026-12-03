@@ -1,0 +1,2084 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Steam Player Dynamics — Fourier Analysis &amp; ODE Modeling</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;0,700;1,400&display=swap" rel="stylesheet">
+  <script>
+    window.MathJax = {
+      tex: {
+        inlineMath: [['\\(', '\\)']],
+        displayMath: [['\\[', '\\]']]
+      },
+      chtml: {
+        scale: 0.96
+      }
+    };
+  </script>
+  <script defer src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-chtml.js"></script>
+  <script src="assets/web_data.js"></script>
+  <style>
+    :root {
+      --canvas: #FAFBFD;
+      --surface: #FFFFFF;
+      --surface-subtle: #F2F5F9;
+      --ink: #161B22;
+      --muted: #525D6B;
+      --hairline: #E2E6EC;
+      --rule-strong: #161B22;
+      /* Paul Tol's Muted Palette */
+      --indigo: #332288;
+      --teal: #44AA99;
+      --rose: #CC6677;
+      --wine: #882255;
+      --cyan: #88CCEE;
+      --sand: #DDCC77;
+      --gray-series: #666666;
+      --font-sans: 'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      --font-mono: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      --max-w: 1080px;
+      --prose-w: 68ch;
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    html {
+      scroll-behavior: smooth;
+      background-color: var(--canvas);
+      color: var(--ink);
+    }
+
+    body {
+      margin: 0;
+      font-family: var(--font-sans);
+      font-size: 16.5px;
+      line-height: 1.65;
+      color: var(--ink);
+      background-color: var(--canvas);
+      -webkit-font-smoothing: antialiased;
+    }
+
+    a {
+      color: var(--indigo);
+      text-decoration: underline;
+      text-decoration-thickness: 1px;
+      text-underline-offset: 3px;
+    }
+
+    a:hover {
+      text-decoration-thickness: 2px;
+    }
+
+    /* Top Reading Progress Bar */
+    .progress-track {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 2.5px;
+      background: transparent;
+      z-index: 200;
+      pointer-events: none;
+    }
+
+    .progress-fill {
+      height: 100%;
+      width: 0%;
+      background-color: var(--indigo);
+      transition: width 0.08s linear;
+    }
+
+    /* Sticky Top Navigation */
+    nav.topbar {
+      position: sticky;
+      top: 0;
+      z-index: 150;
+      background-color: var(--canvas);
+      border-bottom: 1px solid var(--hairline);
+    }
+
+    .topbar-inner {
+      max-width: var(--max-w);
+      margin: 0 auto;
+      padding: 0.85rem 1.5rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1.5rem;
+      flex-wrap: wrap;
+    }
+
+    .brand {
+      font-weight: 700;
+      font-size: 0.96rem;
+      letter-spacing: -0.01em;
+      color: var(--ink);
+      text-decoration: none;
+      white-space: nowrap;
+    }
+
+    .nav-links {
+      display: flex;
+      align-items: center;
+      gap: 1.5rem;
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      flex-wrap: wrap;
+    }
+
+    .nav-links a {
+      font-size: 0.88rem;
+      font-weight: 500;
+      color: var(--muted);
+      text-decoration: none;
+      padding: 0.25rem 0;
+      border-bottom: 2px solid transparent;
+      transition: color 0.18s ease, border-color 0.18s ease;
+    }
+
+    .nav-links a:hover,
+    .nav-links a.active {
+      color: var(--indigo);
+    }
+
+    .nav-links a.active {
+      border-bottom-color: var(--indigo);
+      font-weight: 600;
+    }
+
+    /* Main Container & Vertical Rhythm */
+    main {
+      max-width: var(--max-w);
+      margin: 0 auto;
+      padding: 0 1.5rem 5rem 1.5rem;
+    }
+
+    section.page-section {
+      padding: 3.5rem 0 1.5rem 0;
+      border-bottom: 1px solid var(--hairline);
+      scroll-margin-top: 4.5rem;
+    }
+
+    section.page-section:last-of-type {
+      border-bottom: none;
+    }
+
+    .prose {
+      max-width: var(--prose-w);
+    }
+
+    /* Hero / Title Block inside Section 1 */
+    .hero-block {
+      padding-top: 1.25rem;
+      padding-bottom: 2rem;
+      margin-bottom: 2rem;
+      border-bottom: 1px solid var(--hairline);
+    }
+
+    h1 {
+      margin: 0 0 0.85rem 0;
+      font-size: clamp(1.9rem, 3.6vw, 2.75rem);
+      font-weight: 700;
+      line-height: 1.15;
+      letter-spacing: -0.025em;
+      color: var(--ink);
+      max-width: 24ch;
+    }
+
+    .hero-subtitle {
+      margin: 0 0 1.25rem 0;
+      font-size: 1.12rem;
+      line-height: 1.55;
+      color: var(--muted);
+      max-width: 64ch;
+    }
+
+    .meta-line {
+      font-size: 0.88rem;
+      color: var(--muted);
+      margin: 0 0 0.7rem 0;
+    }
+
+    .meta-line strong {
+      color: var(--ink);
+      font-weight: 600;
+    }
+
+    .resource-links {
+      font-size: 0.88rem;
+      color: var(--muted);
+      margin: 0;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.5rem 1.25rem;
+    }
+
+    h2 {
+      margin: 0 0 1.25rem 0;
+      font-size: clamp(1.45rem, 2.4vw, 1.85rem);
+      font-weight: 700;
+      line-height: 1.22;
+      letter-spacing: -0.02em;
+      color: var(--ink);
+    }
+
+    h3 {
+      margin: 2.25rem 0 0.75rem 0;
+      font-size: 1.2rem;
+      font-weight: 600;
+      line-height: 1.3;
+      color: var(--ink);
+    }
+
+    h4 {
+      margin: 1.5rem 0 0.5rem 0;
+      font-size: 1rem;
+      font-weight: 600;
+      color: var(--ink);
+    }
+
+    p {
+      margin: 0 0 1rem 0;
+    }
+
+    ul, ol {
+      margin: 0 0 1.15rem 0;
+      padding-left: 1.35rem;
+    }
+
+    li {
+      margin-bottom: 0.5rem;
+    }
+
+    code {
+      font-family: var(--font-mono);
+      font-size: 0.84em;
+      background-color: var(--surface-subtle);
+      padding: 0.1rem 0.35rem;
+      border-radius: 2px;
+    }
+
+    pre {
+      font-family: var(--font-mono);
+      font-size: 0.85rem;
+      line-height: 1.6;
+      background-color: var(--surface);
+      border-left: 3px solid var(--indigo);
+      padding: 1rem 1.25rem;
+      overflow-x: auto;
+      margin: 1rem 0 1.5rem 0;
+    }
+
+    pre code {
+      background: transparent;
+      padding: 0;
+      font-size: inherit;
+    }
+
+    .mono {
+      font-family: var(--font-mono);
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Callout (left hairline only, zero full box border) */
+    .callout {
+      max-width: var(--prose-w);
+      margin: 1.5rem 0;
+      padding: 0.2rem 0 0.2rem 1.25rem;
+      border-left: 3px solid var(--indigo);
+    }
+
+    .callout.teal {
+      border-left-color: var(--teal);
+    }
+
+    .callout.rose {
+      border-left-color: var(--rose);
+    }
+
+    .callout-title {
+      font-weight: 600;
+      font-size: 0.94rem;
+      color: var(--ink);
+      margin: 0 0 0.35rem 0;
+    }
+
+    .callout p:last-child {
+      margin-bottom: 0;
+    }
+
+    /* Clean Equation Display */
+    .equation-line {
+      margin: 1.1rem 0 1.25rem 0;
+      overflow-x: auto;
+      padding: 0.25rem 0;
+    }
+
+    /* Booktabs Tables */
+    .table-wrap {
+      margin: 1.6rem 0 2rem 0;
+      overflow-x: auto;
+      background-color: var(--surface);
+      padding: 1.25rem 1.35rem;
+    }
+
+    .table-caption {
+      font-size: 0.88rem;
+      line-height: 1.5;
+      color: var(--muted);
+      margin: 0 0 0.8rem 0;
+    }
+
+    .table-caption strong {
+      color: var(--ink);
+      font-weight: 600;
+    }
+
+    table.booktabs {
+      width: 100%;
+      border-collapse: collapse;
+      border-top: 2px solid var(--rule-strong);
+      border-bottom: 2px solid var(--rule-strong);
+      font-size: 0.88rem;
+      line-height: 1.45;
+      font-variant-numeric: tabular-nums;
+    }
+
+    table.booktabs thead th {
+      text-align: left;
+      font-weight: 600;
+      color: var(--ink);
+      padding: 0.6rem 0.65rem;
+      border-bottom: 1px solid var(--rule-strong);
+      vertical-align: bottom;
+    }
+
+    table.booktabs tbody td {
+      padding: 0.52rem 0.65rem;
+      border-bottom: 1px solid #EEF1F5;
+      vertical-align: top;
+    }
+
+    table.booktabs tbody tr:last-child td {
+      border-bottom: none;
+    }
+
+    table.booktabs th.num,
+    table.booktabs td.num {
+      text-align: right;
+      font-family: var(--font-mono);
+      font-size: 0.84rem;
+      white-space: nowrap;
+    }
+
+    table.booktabs tbody tr.row-accent td {
+      background-color: #F6F8FB;
+      font-weight: 500;
+    }
+
+    /* Method Comparison Tabs */
+    .tabs-container {
+      margin: 1.5rem 0 2.5rem 0;
+      background-color: var(--surface);
+      padding: 1.35rem 1.5rem;
+    }
+
+    .tab-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.35rem;
+      border-bottom: 1px solid var(--hairline);
+      margin-bottom: 1.1rem;
+    }
+
+    .tab-btn {
+      appearance: none;
+      background: transparent;
+      border: none;
+      border-bottom: 2px solid transparent;
+      padding: 0.55rem 0.9rem;
+      font-family: var(--font-sans);
+      font-size: 0.9rem;
+      font-weight: 500;
+      color: var(--muted);
+      cursor: pointer;
+      transition: color 0.18s ease, border-color 0.18s ease;
+      margin-bottom: -1px;
+    }
+
+    .tab-btn:hover {
+      color: var(--ink);
+    }
+
+    .tab-btn.active {
+      color: var(--indigo);
+      border-bottom-color: var(--indigo);
+      font-weight: 600;
+    }
+
+    .tab-panel {
+      display: none;
+      max-width: var(--prose-w);
+      animation: fadePanel 0.25s ease;
+    }
+
+    .tab-panel.active {
+      display: block;
+    }
+
+    @keyframes fadePanel {
+      from { opacity: 0; transform: translateY(4px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    /* Smooth Expandable Accordions for Formal Proofs */
+    .accordion {
+      max-width: var(--prose-w);
+      margin: 1.25rem 0 1.75rem 0;
+      border-top: 1px solid var(--hairline);
+      border-bottom: 1px solid var(--hairline);
+    }
+
+    .accordion-trigger {
+      width: 100%;
+      background: transparent;
+      border: none;
+      padding: 0.85rem 0;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+      font-family: var(--font-sans);
+      font-size: 0.94rem;
+      font-weight: 600;
+      color: var(--indigo);
+      text-align: left;
+      cursor: pointer;
+    }
+
+    .accordion-trigger:hover {
+      color: var(--ink);
+    }
+
+    .accordion-state {
+      font-family: var(--font-mono);
+      font-size: 0.82rem;
+      color: var(--muted);
+      font-weight: 400;
+      white-space: nowrap;
+    }
+
+    .accordion-body {
+      display: grid;
+      grid-template-rows: 0fr;
+      transition: grid-template-rows 0.3s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .accordion.open .accordion-body {
+      grid-template-rows: 1fr;
+    }
+
+    .accordion-inner {
+      overflow: hidden;
+    }
+
+    .accordion-content {
+      padding: 0.15rem 0 1.15rem 0;
+      font-size: 0.94rem;
+      color: var(--ink);
+    }
+
+    /* Interactive Explorers */
+    .explorer {
+      margin: 1.75rem 0 2.25rem 0;
+      background-color: var(--surface);
+      padding: 1.5rem 1.65rem 1.35rem 1.65rem;
+    }
+
+    .explorer-header {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 0.5rem 1.5rem;
+      margin-bottom: 1rem;
+      padding-bottom: 0.85rem;
+      border-bottom: 1px solid var(--hairline);
+    }
+
+    .explorer-title {
+      margin: 0;
+      font-size: 1.06rem;
+      font-weight: 600;
+      color: var(--ink);
+    }
+
+    .explorer-sub {
+      margin: 0;
+      font-size: 0.86rem;
+      color: var(--muted);
+    }
+
+    .controls-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem 1.75rem;
+      margin-bottom: 1.1rem;
+    }
+
+    .control-group {
+      display: flex;
+      flex-direction: column;
+      gap: 0.4rem;
+    }
+
+    .control-label {
+      font-size: 0.84rem;
+      font-weight: 600;
+      color: var(--ink);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+    }
+
+    .control-val {
+      font-family: var(--font-mono);
+      font-size: 0.84rem;
+      color: var(--indigo);
+      font-weight: 500;
+    }
+
+    input[type="range"] {
+      width: 240px;
+      max-width: 100%;
+      accent-color: var(--indigo);
+      cursor: pointer;
+    }
+
+    .k-ticks {
+      display: flex;
+      justify-content: space-between;
+      width: 240px;
+      max-width: 100%;
+      font-family: var(--font-mono);
+      font-size: 0.74rem;
+      color: var(--muted);
+    }
+
+    .k-ticks button {
+      appearance: none;
+      background: transparent;
+      border: none;
+      padding: 0.1rem 0.25rem;
+      font-family: inherit;
+      font-size: inherit;
+      color: var(--muted);
+      cursor: pointer;
+    }
+
+    .k-ticks button.active {
+      color: var(--indigo);
+      font-weight: 600;
+      text-decoration: underline;
+    }
+
+    .toggle-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.5rem 1.1rem;
+    }
+
+    .check-toggle {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.4rem;
+      font-size: 0.85rem;
+      color: var(--ink);
+      cursor: pointer;
+      user-select: none;
+    }
+
+    .check-toggle input {
+      accent-color: var(--teal);
+      cursor: pointer;
+    }
+
+    .swatch {
+      display: inline-block;
+      width: 14px;
+      height: 3px;
+      vertical-align: middle;
+    }
+
+    .swatch.dashed {
+      border-top: 2px dashed var(--rose);
+      height: 0;
+    }
+
+    .swatch.area {
+      height: 10px;
+      width: 12px;
+      background: rgba(136, 204, 238, 0.35);
+    }
+
+    .seg-group {
+      display: inline-flex;
+      border: 1px solid var(--hairline);
+      background: var(--canvas);
+    }
+
+    .seg-btn {
+      appearance: none;
+      border: none;
+      background: transparent;
+      padding: 0.42rem 0.8rem;
+      font-family: var(--font-sans);
+      font-size: 0.83rem;
+      font-weight: 500;
+      color: var(--muted);
+      cursor: pointer;
+      transition: background-color 0.15s ease, color 0.15s ease;
+    }
+
+    .seg-btn + .seg-btn {
+      border-left: 1px solid var(--hairline);
+    }
+
+    .seg-btn.active {
+      background-color: var(--indigo);
+      color: #FFFFFF;
+    }
+
+    .reset-btn {
+      appearance: none;
+      background: transparent;
+      border: 1px solid var(--hairline);
+      padding: 0.42rem 0.8rem;
+      font-family: var(--font-sans);
+      font-size: 0.83rem;
+      font-weight: 500;
+      color: var(--ink);
+      cursor: pointer;
+      transition: border-color 0.15s ease, color 0.15s ease;
+    }
+
+    .reset-btn:hover {
+      border-color: var(--indigo);
+      color: var(--indigo);
+    }
+
+    /* Inline Metric Readout Strip */
+    .readout-strip {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.65rem 1.75rem;
+      padding: 0.7rem 0;
+      margin-bottom: 0.85rem;
+      border-top: 1px solid var(--hairline);
+      border-bottom: 1px solid var(--hairline);
+      font-size: 0.85rem;
+    }
+
+    .readout-item {
+      display: flex;
+      align-items: baseline;
+      gap: 0.45rem;
+    }
+
+    .readout-label {
+      color: var(--muted);
+    }
+
+    .readout-value {
+      font-family: var(--font-mono);
+      font-weight: 500;
+      color: var(--ink);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .readout-value.accent {
+      color: var(--indigo);
+      font-weight: 600;
+    }
+
+    /* Interactive Chart Stage & Tooltip */
+    .chart-stage {
+      position: relative;
+      width: 100%;
+    }
+
+    .chart-stage svg {
+      display: block;
+      width: 100%;
+      height: auto;
+      user-select: none;
+    }
+
+    .chart-tooltip {
+      position: absolute;
+      pointer-events: none;
+      opacity: 0;
+      background-color: #FFFFFF;
+      border: 1px solid #CBD2DC;
+      padding: 0.5rem 0.7rem;
+      font-family: var(--font-mono);
+      font-size: 0.77rem;
+      line-height: 1.5;
+      color: var(--ink);
+      white-space: nowrap;
+      z-index: 20;
+      transition: opacity 0.1s ease;
+      box-shadow: 0 2px 8px rgba(22, 27, 34, 0.08);
+    }
+
+    .chart-tooltip.visible {
+      opacity: 1;
+    }
+
+    .chart-note {
+      margin: 0.65rem 0 0 0;
+      font-size: 0.82rem;
+      color: var(--muted);
+    }
+
+    /* Publication Figures + Lightbox Trigger */
+    figure.pub-figure {
+      margin: 2rem 0 2.25rem 0;
+      background-color: var(--surface);
+      padding: 1.15rem 1.25rem;
+    }
+
+    .fig-zoom-btn {
+      display: block;
+      width: 100%;
+      padding: 0;
+      border: none;
+      background: transparent;
+      cursor: zoom-in;
+    }
+
+    .fig-zoom-btn img {
+      display: block;
+      width: 100%;
+      height: auto;
+    }
+
+    figure.pub-figure figcaption {
+      margin-top: 0.9rem;
+      padding-top: 0.75rem;
+      border-top: 1px solid var(--hairline);
+      font-size: 0.88rem;
+      line-height: 1.55;
+      color: var(--muted);
+    }
+
+    figure.pub-figure figcaption strong {
+      color: var(--ink);
+      font-weight: 600;
+    }
+
+    .fig-actions {
+      margin-top: 0.45rem;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.5rem 1.25rem;
+      font-size: 0.85rem;
+    }
+
+    /* Lightbox Modal */
+    .lightbox {
+      position: fixed;
+      inset: 0;
+      z-index: 300;
+      background: rgba(22, 27, 34, 0.84);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 1.5rem;
+    }
+
+    .lightbox.open {
+      display: flex;
+    }
+
+    .lightbox-inner {
+      background: #FFFFFF;
+      max-width: 1220px;
+      width: 100%;
+      max-height: 92vh;
+      overflow: auto;
+      padding: 1rem 1.25rem 1.2rem 1.25rem;
+    }
+
+    .lightbox-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+      padding-bottom: 0.7rem;
+      margin-bottom: 0.8rem;
+      border-bottom: 1px solid var(--hairline);
+      font-size: 0.88rem;
+    }
+
+    .lightbox-close {
+      appearance: none;
+      border: 1px solid var(--hairline);
+      background: var(--canvas);
+      color: var(--ink);
+      padding: 0.3rem 0.75rem;
+      font-family: var(--font-sans);
+      font-size: 0.84rem;
+      font-weight: 500;
+      cursor: pointer;
+    }
+
+    .lightbox-close:hover {
+      border-color: var(--indigo);
+      color: var(--indigo);
+    }
+
+    .lightbox-inner img {
+      display: block;
+      width: 100%;
+      height: auto;
+    }
+
+    /* Two-column editorial list for Findings / Limitations */
+    .editorial-split {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 2rem 2.75rem;
+      margin: 1.5rem 0 2rem 0;
+    }
+
+    .editorial-col h3 {
+      margin-top: 0;
+      padding-bottom: 0.45rem;
+      border-bottom: 1px solid var(--hairline);
+    }
+
+    /* Footer */
+    footer.site-footer {
+      max-width: var(--max-w);
+      margin: 0 auto;
+      padding: 2rem 1.5rem 3.5rem 1.5rem;
+      border-top: 1px solid var(--hairline);
+      font-size: 0.86rem;
+      color: var(--muted);
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 0.75rem 2rem;
+    }
+
+    /* Scroll Reveal Motion */
+    .reveal {
+      opacity: 0;
+      transform: translateY(12px);
+      transition: opacity 0.45s cubic-bezier(0.22, 1, 0.36, 1),
+                  transform 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .reveal.visible {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      html { scroll-behavior: auto; }
+      .reveal { opacity: 1; transform: none; transition: none; }
+      .accordion-body { transition: none; }
+      .tab-panel { animation: none; }
+    }
+
+    @media (max-width: 780px) {
+      .topbar-inner {
+        padding: 0.7rem 1rem;
+      }
+
+      .nav-links {
+        gap: 0.9rem;
+      }
+
+      main {
+        padding: 0 1rem 3.5rem 1rem;
+      }
+
+      .explorer,
+      .table-wrap,
+      .tabs-container,
+      figure.pub-figure {
+        padding: 1rem;
+      }
+
+      .editorial-split {
+        grid-template-columns: 1fr;
+        gap: 1.25rem;
+      }
+
+      input[type="range"],
+      .k-ticks {
+        width: 100%;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <div class="progress-track" aria-hidden="true">
+    <div class="progress-fill" id="progressBar"></div>
+  </div>
+
+  <nav class="topbar" aria-label="Primary Navigation">
+    <div class="topbar-inner">
+      <a href="#topic" class="brand">Steam Player Dynamics</a>
+      <ul class="nav-links" id="navLinks">
+        <li><a href="#topic" class="active">Topic</a></li>
+        <li><a href="#data">Data Sources</a></li>
+        <li><a href="#analyses">Analyses</a></li>
+        <li><a href="#findings">Findings</a></li>
+        <li><a href="https://github.com/aneselmoqaddam/AM-project-0566787" target="_blank" rel="noopener">GitHub</a></li>
+      </ul>
+    </div>
+  </nav>
+
+  <main>
+
+    <!-- =================================================================== -->
+    <!-- SECTION 1: TOPIC                                                    -->
+    <!-- =================================================================== -->
+    <section id="topic" class="page-section">
+      <div class="hero-block">
+        <h1>How Predictable Are Steam Player Populations?</h1>
+        <p class="hero-subtitle">
+          Fourier analysis on <em>Counter-Strike 2</em> hourly player cycles and first-order linear ODE decay modeling on <em>Elden Ring</em> using SteamCharts telemetry.
+        </p>
+        <p class="meta-line">
+          <strong>Anes El Moqaddam</strong> &middot; December 2026
+        </p>
+        <p class="resource-links">
+          <a href="https://github.com/aneselmoqaddam/AM-project-0566787" target="_blank" rel="noopener">GitHub Repository</a>
+          <a href="assets/fig1_cs2_fourier_analysis.pdf" target="_blank" rel="noopener">Figure 1 (PDF)</a>
+          <a href="assets/fig2_elden_ring_ode_decay.pdf" target="_blank" rel="noopener">Figure 2 (PDF)</a>
+        </p>
+      </div>
+
+      <div class="prose reveal">
+        <h2>1. Topic</h2>
+        <p>
+          In a global gaming market reaching $213.9 billion in 2026 (Newzoo), player traffic sits at the center of many technical and business decisions. For engineering teams, quantifying daily and weekly load cycles helps with setting up cloud server auto-scaling to minimize peak-hour lag and outages while also cutting compute power to reduce costs when player count is low. Likewise, approximating how quickly the launch player count drops and the player floor tells studios when servers can scale down and when engagement has stabilized enough for timing content expansions (e.g., major patches, DLCs, etc.) or Steam sales to inject life back into the game or franchise and maximize return.
+        </p>
+        <p>
+          This project aims to investigate how mathematically predictable gaming player populations on Steam are across two different timescales: (1) whether Fourier analysis can extract and denoise the short-term hourly cycles of a live-service game (e.g., <em>Counter-Strike 2</em>), and (2) whether a first-order linear ODE can model the post-launch player decay and player count floor of a game release (e.g., <em>Elden Ring</em>).
+        </p>
+      </div>
+    </section>
+
+    <!-- =================================================================== -->
+    <!-- SECTION 2: DATA SOURCES                                             -->
+    <!-- =================================================================== -->
+    <section id="data" class="page-section">
+      <div class="prose reveal">
+        <h2>2. Data Sources</h2>
+        <p>
+          All data in this project come from SteamCharts, a website that records live and historical player counts from Valve's official Steam Web API (<code>ISteamUserStats/GetNumberOfCurrentPlayers</code>). A Python script <code>src/fetch_data.py</code> pulls time-series data using HTTP GET requests for <a href="https://steamcharts.com/app/730/chart-data.json" target="_blank" rel="noopener"><em>Counter-Strike 2</em> (AppID 730)</a> and <a href="https://steamcharts.com/app/1245620/chart-data.json" target="_blank" rel="noopener"><em>Elden Ring</em> (AppID 1245620)</a>. SteamCharts' 30-day hourly window moves forward constantly, so to ensure replicability of this project, the script saves CSV snapshots in <code>data/</code>. The snapshots used for this project were recorded on December 2, 2026 at 18:15:47 UTC.
+        </p>
+      </div>
+
+      <div class="table-wrap reveal">
+        <p class="table-caption">
+          <strong>Table 1.</strong> Frozen SteamCharts CSV snapshots recorded on December 2, 2026 at 18:15:47 UTC.
+        </p>
+        <table class="booktabs">
+          <thead>
+            <tr>
+              <th>Game (AppID)</th>
+              <th>Cleaned CSV File</th>
+              <th class="num">Raw Rows</th>
+              <th class="num">Clean Rows</th>
+              <th>Clean Time Window (UTC)</th>
+              <th>Resolution &amp; Role</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><em>Counter-Strike 2</em> (<code>730</code>)</td>
+              <td><code>data/cs2_hourly_clean.csv</code></td>
+              <td class="num">951</td>
+              <td class="num">672</td>
+              <td>2026-11-04 18:00 &rarr; 2026-12-02 17:00</td>
+              <td>Exact 1.0000 h intervals (4 weeks); Analysis 1</td>
+            </tr>
+            <tr>
+              <td><em>Elden Ring</em> (<code>1245620</code>)</td>
+              <td><code>data/elden_ring_monthly_clean.csv</code></td>
+              <td class="num">836</td>
+              <td class="num">56</td>
+              <td>2022-02 &rarr; 2026-09 (fit: Mar–Nov 2022)</td>
+              <td>Monthly peaks, fractional months; Analysis 2</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="prose reveal">
+        <h3>Preprocessing</h3>
+        <p>
+          SteamCharts files mix three sampling intervals in one array: monthly history (600+ hours apart), a daily bridge (24 hours), and an hourly tail (roughly 1 hour). For <em>Counter-Strike 2</em> (951 raw rows), I kept the last 720 hours (i.e., 30 days), looked at the hourly section, and ran it through an AI to check for any discrepancies. Gemini AI spotted irregular polling in the data, with gaps ranging from 0.9631 to 1.0369 hours, and because a Discrete Fourier Transform assumes uniform timestamps, the series was first linearly interpolated onto a more suitable series with 1.0000-hour UTC intervals. Then, the series was trimmed to \(N = 672\) hours, which corresponds to four weeks from November 4 at 18:00 UTC to December 2 at 17:00 UTC (<code>data/cs2_hourly_clean.csv</code>, 758,078 average concurrent players; standard deviation of 261,811; range of 268,816 to 1,298,063). Gemini AI set the window to an integer multiple of both 24 hours and 7 days to align the daily cycle (\(f = 1/24\ \mathrm{hr}^{-1}\), bin \(k = 28\)) and the weekly cycle (\(f = 1/168\ \mathrm{hr}^{-1}\), bin \(k = 4\)) onto exact frequency bins. This was done to keep signal energy from spilling into other bins (spectral leakage). Gemini AI also suggested subtracting the sample mean so the series oscillates around zero. This sets the zero-frequency component (\(\frac{a_0}{2}\), overall average) to zero to prevent it from drowning out the daily and weekly patterns we actually want to see.
+        </p>
+        <p>
+          For <em>Elden Ring</em> (836 raw rows), Gemini AI isolated the 56 monthly peak records from February 2022 through September 2026 (<code>data/elden_ring_monthly_clean.csv</code>). The game launched in late February 2022 and thus only captured four days of play (807,951 players), so \(t = 0\) was set in March 2022 instead (952,523 players). UTC timestamps were converted into fractional months (\(t = \text{days} / 30.4375\)) to account for variations in days per month instead of numbering them 0, 1, 2, &hellip;, 8 as if every month were the same length. This gave us a 9-month fitting window from March through November 2022 (\(t = 0.0000\) to \(8.0493\) months) right before the December 2022 "Colosseum" update and Winter Sale, as well as 46 months through September 2026 for out-of-sample testing.
+        </p>
+
+        <h3>Limitations</h3>
+        <div class="callout rose">
+          <ol style="margin-bottom:0;">
+            <li>The data leave out PlayStation and Xbox audiences, although this is less impactful for a PC-exclusive title such as <em>Counter-Strike 2</em>.</li>
+            <li>SteamCharts counts players logged in at the same moment, not the total unique players per day or month. The data also mean different things at different timescales: the monthly rows store the monthly peak number of concurrent players, while the recent 30-day window stores hourly snapshots of player count.</li>
+            <li>Free-to-play online games such as <em>Counter-Strike 2</em> often have bots and farming accounts that lift the overall baseline.</li>
+            <li>The hourly timestamps are recorded globally in UTC, so the 24-hour cycle is a blend of peak gaming hours in Asia, EMEA, and the Americas rather than individual schedules for each region.</li>
+          </ol>
+        </div>
+      </div>
+    </section>
+
+    <!-- =================================================================== -->
+    <!-- SECTION 3: ANALYSES                                                 -->
+    <!-- =================================================================== -->
+    <section id="analyses" class="page-section">
+      <div class="prose reveal">
+        <h2>3. Analyses</h2>
+        <p>
+          Fourier analysis for <em>Counter-Strike 2</em> and a first-order linear ODE for <em>Elden Ring</em> were used to answer the sub-questions. Other mathematical approaches were deemed less than ideal for this project for the following reasons:
+        </p>
+      </div>
+
+      <!-- Comparative Method Justification Tabs -->
+      <div class="tabs-container reveal" id="methodTabs">
+        <div class="tab-bar" role="tablist" aria-label="Method selection comparisons">
+          <button class="tab-btn active" role="tab" aria-selected="true" data-tab="tab-taylor">Taylor &amp; Power Series</button>
+          <button class="tab-btn" role="tab" aria-selected="false" data-tab="tab-second-ode">Second-Order Linear ODEs</button>
+          <button class="tab-btn" role="tab" aria-selected="false" data-tab="tab-coupled">Coupled Systems of ODEs</button>
+        </div>
+        <div class="tab-panel active" id="tab-taylor" role="tabpanel">
+          <p>
+            The main weakness with Taylor and power series is that they only approximate a function around a single point and lose accuracy the further you move away from it. This does not match the player behavior of <em>Counter-Strike 2</em> that follows a daily and weekly wave pattern across all four full weeks.
+          </p>
+        </div>
+        <div class="tab-panel" id="tab-second-ode" role="tabpanel">
+          <p>
+            Second-order linear ODEs are generally used for systems that bounce or overshoot as they settle (e.g., damped oscillation). The limitation of this approach is that <em>Elden Ring</em>'s player count drops relatively smoothly in one direction over time toward a floor with no oscillation around it.
+          </p>
+        </div>
+        <div class="tab-panel" id="tab-coupled" role="tabpanel">
+          <p>
+            Coupled systems of ODEs (linear, nonlinear, or chaotic) need a second measurement (e.g., in-game prices or inventory), and chaotic systems fit unpredictable behavior. <em>Counter-Strike 2</em>'s player count cycles clearly follow a periodic pattern, and <em>Elden Ring</em>'s player count flattens in a predictable fashion as time increases, so those models don't fit either case.
+          </p>
+        </div>
+      </div>
+
+      <!-- ==================== ANALYSIS 1 ==================== -->
+      <div class="prose reveal">
+        <h3>Analysis 1: Fourier Analysis</h3>
+        <p>
+          The Python script (<code>src/analysis_fourier.py</code>) generated by Gemini AI was run on the <code>data/cs2_hourly_clean.csv</code> dataset. The script performs four tasks as follows:
+        </p>
+        <ol>
+          <li>It loads the CSV file and subtracts the average player count to remove the constant average (\(\frac{a_0}{2}\) at frequency zero) that would drown out the daily and weekly patterns, as discussed in the Preprocessing subsection.</li>
+          <li>One major drawback of working with raw player counts is that the much more pronounced daily fluctuations obscure the less noticeable weekday-to-weekend transition. A low-pass filter is hence used to remove waves that repeat in less than 48 hours (frequencies above \(f_c = 1/48\ \mathrm{hr}^{-1}\)). The Inverse Fourier Transform converts these waves back into player numbers. The result is a curve showing just the weekly trend.</li>
+          <li>A predictability test through data compression is performed that aims to rebuild the four-week curve only from the \(K\) strongest waves and the average (\(2K + 1\) numbers instead of all 672). If the estimated curve stays within range of the actual hourly data, then we can conclude that player traffic is indeed closely related to daily and weekly cycles and not random spikes.</li>
+          <li>Finally, the script saves the summary numbers (<code>data/results_fourier.json</code>) and exports the four-panel figure (<code>figures/fig1_cs2_fourier_analysis.pdf</code>).</li>
+        </ol>
+      </div>
+
+      <!-- INTERACTIVE WIDGET 1: CS2 FOURIER COMPRESSION EXPLORER -->
+      <div class="explorer reveal" id="cs2Explorer">
+        <div class="explorer-header">
+          <h4 class="explorer-title">Interactive Explorer 1: CS2 Fourier Compression (Final 7 Days, Real Hourly Data)</h4>
+          <p class="explorer-sub">Drag K to see how few frequency components rebuild all 672 hourly observations</p>
+        </div>
+
+        <div class="controls-row">
+          <div class="control-group">
+            <label class="control-label" for="kSlider">
+              <span>Strongest K Waves (Frequency Components)</span>
+              <span class="control-val" id="kLabel">K = 4 waves (9 / 672 numbers)</span>
+            </label>
+            <input type="range" id="kSlider" min="0" max="6" step="1" value="3" aria-label="Number of strongest Fourier waves K">
+            <div class="k-ticks" id="kTicks"></div>
+          </div>
+
+          <div class="toggle-row" aria-label="Chart layer toggles">
+            <label class="check-toggle">
+              <input type="checkbox" id="toggleRaw" checked>
+              <span class="swatch" style="background:#666666;"></span>
+              Raw Hourly Data
+            </label>
+            <label class="check-toggle">
+              <input type="checkbox" id="toggleLowpass" checked>
+              <span class="swatch dashed"></span>
+              Low-Pass Weekly Trend (T &gt; 48h)
+            </label>
+            <label class="check-toggle">
+              <input type="checkbox" id="toggleWeekend" checked>
+              <span class="swatch area"></span>
+              Weekend Shading
+            </label>
+          </div>
+        </div>
+
+        <div class="readout-strip" aria-live="polite">
+          <div class="readout-item">
+            <span class="readout-label">Variance Explained (R²):</span>
+            <span class="readout-value accent" id="cs2Energy">--</span>
+          </div>
+          <div class="readout-item">
+            <span class="readout-label">Compression:</span>
+            <span class="readout-value" id="cs2Comp">--</span>
+          </div>
+          <div class="readout-item">
+            <span class="readout-label">RMSE (full 4 wks):</span>
+            <span class="readout-value" id="cs2Rmse">--</span>
+          </div>
+          <div class="readout-item">
+            <span class="readout-label">Avg. % Error (MAPE):</span>
+            <span class="readout-value" id="cs2Mape">--</span>
+          </div>
+        </div>
+
+        <div class="chart-stage" id="cs2Stage">
+          <svg id="cs2Svg" viewBox="0 0 920 340" role="img" aria-label="Interactive Counter-Strike 2 hourly player count and Fourier reconstruction chart"></svg>
+          <div class="chart-tooltip" id="cs2Tooltip"></div>
+        </div>
+        <p class="chart-note">
+          Hover over the chart to inspect exact UTC hourly values. Readout metrics report accuracy across all 672 hours in <code>data/cs2_hourly_clean.csv</code>; the chart zooms into the final 7 days (Nov 25–Dec 2, 2026 UTC) for readability.
+        </p>
+      </div>
+
+      <!-- ==================== ANALYSIS 2 ==================== -->
+      <div class="prose reveal">
+        <h3>Analysis 2: First-Order Linear ODE</h3>
+        <p>
+          For the second analysis, a second Python script (<code>src/analysis_ode.py</code>) was run on the <code>data/elden_ring_monthly_clean.csv</code> dataset and can be broken down into five steps:
+        </p>
+        <ol>
+          <li>First, the script loads all 56 monthly peaks and splits them into two windows: (1) nine months post-launch (March 2022 (\(t = 0\), peak \(P_0 = 952{,}523\)) through November 2022 (\(t = 8.0493\) months)) that show the natural decline in player count before content expansions or discounts, and (2) the other 46 months (December 2022 through September 2026) for out-of-sample testing.</li>
+          <li>
+            After launch, player count dwindles as more players complete the game and move on to the next big releases. This leaves behind a core group of fans (\(P_{\mathrm{eq}}\)) that continue to stay active. If temporary players leave at a constant decay rate \(k\), the population follows a first-order linear (and separable) ODE:
+            <div class="equation-line">
+              \[
+                \frac{dP}{dt} = -k(P - P_{\mathrm{eq}}), \qquad P(0) = P_0
+              \]
+            </div>
+            Because \(f(t, P) = -k(P - P_{\mathrm{eq}})\) and its partial derivative \(\frac{\partial f}{\partial P} = -k\) are continuous everywhere, Picard's Theorem guarantees one unique solution for every starting value. Separation of variables or the integrating factor \(r(t) = e^{kt}\) produces the exact formula:
+            <div class="equation-line">
+              \[
+                P(t) = P_{\mathrm{eq}} + (P_0 - P_{\mathrm{eq}})e^{-kt}
+              \]
+            </div>
+            From the decay rate \(k\), the script also computes the decay half-life \(t_{1/2} = \frac{\ln 2}{k}\), or the time it takes for half of the launch player base above \(P_{\mathrm{eq}}\) to fade.
+          </li>
+          <li>After that, the unknown \(k\) and \(P_{\mathrm{eq}}\) are estimated via nonlinear least-squares curve fitting. When testing the script, Gemini AI pointed out that standard curve fitting tends to overlook more subtle differences at lower user counts. Big launch months, in this case with 952k and 457k players, could distort the curve and leave the smaller ones (36k–47k) ignored, causing the curve to sit below the real numbers in months 6–8. This is corrected with a second sensitivity fit on \(\ln(P)\) (log-scale) that weights percentage errors equally on both the launch peak and the tail-end of the curve.</li>
+          <li>The chosen starting point (\(P_0\)) and cutoff window could potentially influence the estimated decay rate and floor. Hence, two checks are embedded in the script that (1) let \(P_0\) float freely and (2) refit the curve on a shorter window to dismiss both as potential drivers.</li>
+          <li>Extrapolating the 2022 curve over the following 46 months is the final step and serves as a test to check whether player counts stay near the estimated floor (\(P_{\mathrm{eq}}\)) once external shocks (e.g., DLCs) hit. The summary numbers (<code>data/results_ode.json</code>) are saved and the figure (<code>figures/fig2_elden_ring_ode_decay.pdf</code>) exported.</li>
+        </ol>
+      </div>
+
+      <!-- INTERACTIVE WIDGET 2: ELDEN RING ODE DECAY EXPLORER -->
+      <div class="explorer reveal" id="erExplorer">
+        <div class="explorer-header">
+          <h4 class="explorer-title">Interactive Explorer 2: Elden Ring ODE Decay &amp; Scale Sensitivity (Mar–Nov 2022)</h4>
+          <p class="explorer-sub">Compare unweighted least squares vs. log-scale fits, toggle log scale, or test custom k and P<sub>eq</sub> values live</p>
+        </div>
+
+        <div class="controls-row">
+          <div class="control-group">
+            <span class="control-label">Best-Fit Preset</span>
+            <div class="seg-group" role="group" aria-label="ODE fit preset">
+              <button class="seg-btn active" id="presetUnw" data-preset="unweighted">Unweighted least squares</button>
+              <button class="seg-btn" id="presetLog" data-preset="logspace">Log-Scale (Relative Error)</button>
+            </div>
+          </div>
+
+          <div class="control-group">
+            <span class="control-label">Vertical Axis Scale</span>
+            <div class="seg-group" role="group" aria-label="Y-axis scale toggle">
+              <button class="seg-btn active" id="scaleLinear" data-scale="linear">Linear Scale</button>
+              <button class="seg-btn" id="scaleLog" data-scale="log">Log Scale</button>
+            </div>
+          </div>
+
+          <div class="control-group">
+            <span class="control-label">&nbsp;</span>
+            <button class="reset-btn" id="resetOdeBtn">Reset to Best Fit</button>
+          </div>
+        </div>
+
+        <div class="controls-row">
+          <div class="control-group">
+            <label class="control-label" for="kOdeSlider">
+              <span>Decay Rate k (month<sup>&minus;1</sup>)</span>
+              <span class="control-val" id="kOdeVal">0.818</span>
+            </label>
+            <input type="range" id="kOdeSlider" min="0.40" max="1.40" step="0.002" value="0.818">
+          </div>
+
+          <div class="control-group">
+            <label class="control-label" for="peqSlider">
+              <span>Loyal Floor P<sub>eq</sub> (players)</span>
+              <span class="control-val" id="peqVal">29,098</span>
+            </label>
+            <input type="range" id="peqSlider" min="0" max="80000" step="250" value="29098">
+          </div>
+        </div>
+
+        <div class="readout-strip" aria-live="polite">
+          <div class="readout-item">
+            <span class="readout-label">Decay Half-Life t<sub>1/2</sub>:</span>
+            <span class="readout-value accent" id="odeHalfLife">--</span>
+          </div>
+          <div class="readout-item">
+            <span class="readout-label">R²:</span>
+            <span class="readout-value" id="odeR2">--</span>
+          </div>
+          <div class="readout-item">
+            <span class="readout-label">RMSE:</span>
+            <span class="readout-value" id="odeRmse">--</span>
+          </div>
+          <div class="readout-item">
+            <span class="readout-label">Avg. % Error (MAPE):</span>
+            <span class="readout-value accent" id="odeMape">--</span>
+          </div>
+        </div>
+
+        <div class="toggle-row" style="margin-bottom:0.75rem; font-size:0.83rem; color:var(--muted);">
+          <span><span class="swatch" style="background:#332288; margin-right:5px;"></span>Unweighted least squares</span>
+          <span><span class="swatch" style="background:#44AA99; margin-right:5px;"></span>Log-scale fit (dashed = comparison)</span>
+          <span><span class="swatch" style="background:#CC6677; width:9px; height:9px; border-radius:50%; margin-right:5px;"></span>Observed monthly peak</span>
+        </div>
+
+        <div class="chart-stage" id="erStage">
+          <svg id="erSvg" viewBox="0 0 920 350" role="img" aria-label="Interactive Elden Ring post-launch ODE decay chart"></svg>
+          <div class="chart-tooltip" id="erTooltip"></div>
+        </div>
+        <p class="chart-note">
+          Switch to <strong>Log Scale</strong> and click between <strong>Unweighted least squares</strong> and <strong>Log-Scale</strong> to see how relative-error weighting fixes tail underestimation in months 6–8 and cuts MAPE from 13.34% to 6.60%. Hover over any rose dot for exact monthly residuals.
+        </p>
+      </div>
+    </section>
+
+    <!-- =================================================================== -->
+    <!-- SECTION 4: FINDINGS                                                 -->
+    <!-- =================================================================== -->
+    <section id="findings" class="page-section">
+      <div class="prose reveal">
+        <h2>4. Findings</h2>
+
+        <h3>Analysis 1</h3>
+        <p>
+          The spectrum shows that the 24-hour cycle alone explains 88.14% of all hourly variation, and adding the 7-day weekly cycle brings the total to 92.67%. In the compression test, keeping just the top \(K = 2\) frequencies (5 numbers out of 672, a 99.26% reduction) already reaches \(R^2 = 0.9267\) with a root mean squared error (RMSE) of 70,861 players (8.10% average error). Just \(K = 4\) frequencies (9 numbers, 98.66% reduction) cross the 95% threshold at \(R^2 = 0.9617\) and an RMSE of 51,263 players (5.86% average error), while \(K = 10\) reaches \(R^2 = 0.9874\) (RMSE 29,405 players, 3.43% average error). Meanwhile, the low-pass filter at \(f_c = 1/48\ \mathrm{hr}^{-1}\) cleanly separates the slow weekly wave (6.62% of total variation), which swings smoothly by 238,314 players between mid-week lows (~661k) and weekend highs (~899k), from the daily swings and short-term noise (93.38%).
+        </p>
+      </div>
+
+      <div class="table-wrap reveal">
+        <p class="table-caption">
+          <strong>Table 2.</strong> Top six frequency components in <em>Counter-Strike 2</em> hourly player traffic (\(N = 672\)).
+        </p>
+        <table class="booktabs">
+          <thead>
+            <tr>
+              <th class="num">Rank</th>
+              <th class="num">Frequency \(f\) (\(\mathrm{hr}^{-1}\))</th>
+              <th class="num">Period</th>
+              <th class="num">Amplitude (players)</th>
+              <th class="num">Variance Share</th>
+              <th class="num">Cumulative</th>
+              <th>Physical Interpretation</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr class="row-accent">
+              <td class="num">1</td>
+              <td class="num">1/24</td>
+              <td class="num">24.0 h</td>
+              <td class="num">347,604</td>
+              <td class="num">88.14%</td>
+              <td class="num">88.14%</td>
+              <td>Global daily gaming cycle</td>
+            </tr>
+            <tr class="row-accent">
+              <td class="num">2</td>
+              <td class="num">1/168</td>
+              <td class="num">168.0 h</td>
+              <td class="num">78,863</td>
+              <td class="num">4.54%</td>
+              <td class="num">92.67%</td>
+              <td>7-day weekend surge</td>
+            </tr>
+            <tr>
+              <td class="num">3</td>
+              <td class="num">1/84</td>
+              <td class="num">84.0 h</td>
+              <td class="num">49,820</td>
+              <td class="num">1.81%</td>
+              <td class="num">94.49%</td>
+              <td>2nd weekly harmonic (sharper Sat–Sun bump)</td>
+            </tr>
+            <tr>
+              <td class="num">4</td>
+              <td class="num">1/8</td>
+              <td class="num">8.0 h</td>
+              <td class="num">48,006</td>
+              <td class="num">1.68%</td>
+              <td class="num">96.17%</td>
+              <td>3rd daily harmonic (Asia/EU/Americas UTC peaks)</td>
+            </tr>
+            <tr>
+              <td class="num">5</td>
+              <td class="num">1/6</td>
+              <td class="num">6.0 h</td>
+              <td class="num">41,435</td>
+              <td class="num">1.25%</td>
+              <td class="num">97.42%</td>
+              <td>4th daily harmonic (asymmetric evening peak)</td>
+            </tr>
+            <tr>
+              <td class="num">6</td>
+              <td class="num">1/12</td>
+              <td class="num">12.0 h</td>
+              <td class="num">23,972</td>
+              <td class="num">0.42%</td>
+              <td class="num">97.84%</td>
+              <td>2nd daily harmonic</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <figure class="pub-figure reveal">
+        <button class="fig-zoom-btn" data-lightbox-src="assets/fig1_cs2_fourier_analysis.png" data-lightbox-pdf="assets/fig1_cs2_fourier_analysis.pdf" data-lightbox-title="Figure 1: Counter-Strike 2 Fourier Analysis">
+          <img src="assets/fig1_cs2_fourier_analysis.png" alt="Four-panel publication figure of Counter-Strike 2 Fourier analysis, low-pass filtering, and Top-K compression">
+        </button>
+        <figcaption>
+          <strong>Figure 1.</strong> Four-panel Fourier analysis of <em>Counter-Strike 2</em> (<code>src/analysis_fourier.py</code>): (A) 4-week load with low-pass trend, (B) magnitude spectrum with peak callouts, (C) 7-day zoom comparing raw data to the Top-4 reconstruction, and (D) variance explained vs. RMSE trade-off across \(K\).
+          <div class="fig-actions">
+            <a href="assets/fig1_cs2_fourier_analysis.pdf" target="_blank" rel="noopener">Download Vector PDF</a>
+            <a href="#findings" class="zoom-link" data-lightbox-src="assets/fig1_cs2_fourier_analysis.png" data-lightbox-pdf="assets/fig1_cs2_fourier_analysis.pdf" data-lightbox-title="Figure 1: Counter-Strike 2 Fourier Analysis">Click image to enlarge</a>
+          </div>
+        </figcaption>
+      </figure>
+
+      <div class="prose reveal">
+        <h3>Analysis 2</h3>
+        <p>
+          Both curves follow the nine-month decline very closely, as shown by \(R^2 &gt; 0.994\), and place the half-life roughly between 23 and 26 days. The log-scale fit gives equal weight to percentage errors at both high and low counts, so the MAPE drops in half (from 13.34% to 6.60%) and the player floor \(P_{\mathrm{eq}}\) sharpens to \(37{,}430 \pm 2{,}124\). The results also show that neither estimate depends on our setup choices: (1) \(P_0\) shifts by only 0.67% (to 958,893) when set as a free parameter, and (2) the log-scale parameters seldom move even on shorter windows (\(k\) stays between \(0.924\) and \(0.931\ \mathrm{mo}^{-1}\), and \(P_{\mathrm{eq}}\) between 37.4k and 38.4k).
+        </p>
+        <p>
+          Next, we extrapolated the 2022 curve over the next 46 months to see where an autonomous ODE holds up and where outside shocks take over. In the quietest month on record, player counts dipped close to the 37.4k log-scale floor, at 34,628 players. On the other end of the spectrum, six out of the 46 months broke past 100k, with June 2024 bringing the biggest surge following the "Shadow of the Erdtree" expansion at 780,786 players, though that wave faded fast (431,218 in July, 162,341 in August). Across the 40 calmer months below 100k, the median sat at 56,312 players (interquartile range: 47.7k to 74.5k), as seasonal sales and post-expansion retention kept player count above the 2022 floor.
+        </p>
+      </div>
+
+      <div class="table-wrap reveal">
+        <p class="table-caption">
+          <strong>Table 3.</strong> Fitted first-order linear ODE parameters for <em>Elden Ring</em> (March–November 2022, exact fractional months).
+        </p>
+        <table class="booktabs">
+          <thead>
+            <tr>
+              <th>Fit Specification</th>
+              <th class="num">Decay Rate \(k\) (\(\mathrm{mo}^{-1}\))</th>
+              <th class="num">Decay Half-Life \(t_{1/2}\)</th>
+              <th class="num">Loyal Floor \(P_{\mathrm{eq}}\)</th>
+              <th class="num">\(R^2\)</th>
+              <th class="num">RMSE (players)</th>
+              <th class="num">Avg. % Error (MAPE)</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr class="row-accent">
+              <td>Primary (Unweighted least squares)</td>
+              <td class="num">0.8179 &plusmn; 0.0322</td>
+              <td class="num">0.847 mo (25.8 days)</td>
+              <td class="num">29,098 &plusmn; 7,667</td>
+              <td class="num">0.9979</td>
+              <td class="num">13,449</td>
+              <td class="num">13.34%</td>
+            </tr>
+            <tr class="row-accent">
+              <td>Sensitivity (Log-scale / relative error)</td>
+              <td class="num">0.9240 &plusmn; 0.0352</td>
+              <td class="num">0.750 mo (22.8 days)</td>
+              <td class="num">37,430 &plusmn; 2,124</td>
+              <td class="num">0.9946</td>
+              <td class="num">21,480</td>
+              <td class="num">6.60%</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <figure class="pub-figure reveal">
+        <button class="fig-zoom-btn" data-lightbox-src="assets/fig2_elden_ring_ode_decay.png" data-lightbox-pdf="assets/fig2_elden_ring_ode_decay.pdf" data-lightbox-title="Figure 2: Elden Ring First-Order Linear ODE Decay">
+          <img src="assets/fig2_elden_ring_ode_decay.png" alt="Three-panel publication figure of Elden Ring ODE slope field, log-scale tail check, and 2022 to 2026 out-of-sample evaluation">
+        </button>
+        <figcaption>
+          <strong>Figure 2.</strong> Three-panel ODE analysis of <em>Elden Ring</em> (<code>src/analysis_ode.py</code>): (A) slope field and analytical decay curves with decay half-life annotation, (B) log-scale tail comparison showing how relative-error weighting halves MAPE, and (C) 2022–2026 out-of-sample trajectory contrasting the stable equilibrium floor against DLC and seasonal sale shocks.
+          <div class="fig-actions">
+            <a href="assets/fig2_elden_ring_ode_decay.pdf" target="_blank" rel="noopener">Download Vector PDF</a>
+            <a href="#findings" class="zoom-link" data-lightbox-src="assets/fig2_elden_ring_ode_decay.png" data-lightbox-pdf="assets/fig2_elden_ring_ode_decay.pdf" data-lightbox-title="Figure 2: Elden Ring First-Order Linear ODE Decay">Click image to enlarge</a>
+          </div>
+        </figcaption>
+      </figure>
+
+      <div class="prose reveal">
+        <h3>Interpretation</h3>
+        <p>
+          After distilling the raw player count numbers down into clear metrics (e.g., cycle length, half-life, player floor), there is something concrete for studios to work with. In <em>Counter-Strike 2</em>, a live-service game, over 96% of the hourly variation is due to 4 cycles and the weekend sees an uplift of roughly 238k players compared to the low point in the middle of the week. Based on this data, DevOps engineers can dynamically ramp up or wind down their cloud service just before or after daily and weekend surges to reduce costs and perform maintenance when the player count is at its lowest.
+        </p>
+        <p>
+          Release-driven games follow a very different calendar. <em>Elden Ring</em>'s launch peak cuts in half every 23 to 26 days and settles near a 37,000-player floor within a few months. Operations teams can rent extra cloud capacity for online features during launch month and step it down on a clear schedule instead of paying for unused servers half a year later. From a marketing standpoint, the analysis also shows that interest rarely rebounds on its own. Major jumps only appeared when outside catalysts arrived, whether through a major content expansion (e.g., "Shadow of the Erdtree" DLC) or Steam sales that kept calmer months near a 56,312 median. Product and marketing teams can use this information to properly time discounts and new content drops to extend the game's life cycle.
+        </p>
+
+        <h3>Reproducibility</h3>
+        <p>
+          All raw snapshots, cleaned CSV files, Python scripts, and vector PDF figures live in the public GitHub repository (<a href="https://github.com/aneselmoqaddam/AM-project-0566787" target="_blank" rel="noopener">github.com/aneselmoqaddam/AM-project-0566787</a>):
+        </p>
+        <pre><code>pip install -r requirements.txt
+python src/run_all.py             # Reproduces all diagnostics &amp; PDF/PNG figures from frozen CSVs
+python src/export_web_data.py     # Rebuilds docs/assets/web_data.json &amp; web_data.js
+python src/run_all.py --refetch   # Optional: downloads fresh live SteamCharts data first</code></pre>
+      </div>
+    </section>
+
+  </main>
+
+  <footer class="site-footer">
+    <span>Anes El Moqaddam &middot; December 2026</span>
+    <span>Data: SteamCharts / Valve Steam Web API (frozen 2026-12-02 18:15:47 UTC) &middot; <a href="https://github.com/aneselmoqaddam/AM-project-0566787" target="_blank" rel="noopener">GitHub Repo</a></span>
+  </footer>
+
+  <!-- Lightbox Modal for Figures 1 & 2 -->
+  <div class="lightbox" id="lightbox" role="dialog" aria-modal="true" aria-labelledby="lightboxTitle">
+    <div class="lightbox-inner">
+      <div class="lightbox-bar">
+        <strong id="lightboxTitle">Figure</strong>
+        <div>
+          <a id="lightboxPdf" href="#" target="_blank" rel="noopener" style="margin-right:1rem;">Download Vector PDF</a>
+          <button class="lightbox-close" id="lightboxClose">Close (Esc)</button>
+        </div>
+      </div>
+      <img id="lightboxImg" src="" alt="">
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      const DATA = window.STEAM_PROJECT_DATA;
+      if (!DATA) return;
+
+      /* ===================================================================
+         1. READING PROGRESS BAR & ACTIVE SECTION SCROLL-SPY
+         =================================================================== */
+      const progressBar = document.getElementById('progressBar');
+      const navLinks = Array.from(document.querySelectorAll('#navLinks a[href^="#"]'));
+      const sections = navLinks.map(a => document.querySelector(a.getAttribute('href'))).filter(Boolean);
+
+      function updateProgress() {
+        const doc = document.documentElement;
+        const maxScroll = doc.scrollHeight - window.innerHeight;
+        const pct = maxScroll > 0 ? Math.min(100, Math.max(0, (window.scrollY / maxScroll) * 100)) : 0;
+        progressBar.style.width = pct.toFixed(2) + '%';
+      }
+
+      window.addEventListener('scroll', updateProgress, { passive: true });
+      updateProgress();
+
+      const spyObserver = new IntersectionObserver(
+        entries => {
+          entries.forEach(entry => {
+            if (entry.isIntersecting) {
+              const id = '#' + entry.target.id;
+              navLinks.forEach(a => a.classList.toggle('active', a.getAttribute('href') === id));
+            }
+          });
+        },
+        { rootMargin: '-25% 0px -65% 0px', threshold: 0 }
+      );
+      sections.forEach(sec => spyObserver.observe(sec));
+
+      /* Subtle Scroll Reveal */
+      const revealEls = document.querySelectorAll('.reveal');
+      if ('IntersectionObserver' in window) {
+        const revObs = new IntersectionObserver(
+          entries => {
+            entries.forEach(entry => {
+              if (entry.isIntersecting) {
+                entry.target.classList.add('visible');
+                revObs.unobserve(entry.target);
+              }
+            });
+          },
+          { rootMargin: '0px 0px -40px 0px', threshold: 0.05 }
+        );
+        revealEls.forEach(el => revObs.observe(el));
+      } else {
+        revealEls.forEach(el => el.classList.add('visible'));
+      }
+
+      /* ===================================================================
+         2. TABS & ACCORDIONS & LIGHTBOX
+         =================================================================== */
+      const tabBtns = document.querySelectorAll('#methodTabs .tab-btn');
+      const tabPanels = document.querySelectorAll('#methodTabs .tab-panel');
+      tabBtns.forEach(btn => {
+        btn.addEventListener('click', () => {
+          const target = btn.dataset.tab;
+          tabBtns.forEach(b => {
+            const on = b === btn;
+            b.classList.toggle('active', on);
+            b.setAttribute('aria-selected', String(on));
+          });
+          tabPanels.forEach(p => p.classList.toggle('active', p.id === target));
+        });
+      });
+
+      document.querySelectorAll('.accordion').forEach(acc => {
+        const trigger = acc.querySelector('.accordion-trigger');
+        const stateEl = acc.querySelector('.accordion-state');
+        trigger.addEventListener('click', () => {
+          const isOpen = acc.classList.toggle('open');
+          trigger.setAttribute('aria-expanded', String(isOpen));
+          stateEl.textContent = isOpen ? 'Collapse' : 'Expand';
+        });
+      });
+
+      const lightbox = document.getElementById('lightbox');
+      const lbImg = document.getElementById('lightboxImg');
+      const lbTitle = document.getElementById('lightboxTitle');
+      const lbPdf = document.getElementById('lightboxPdf');
+      const lbClose = document.getElementById('lightboxClose');
+
+      function openLightbox(src, pdf, title) {
+        lbImg.src = src;
+        lbImg.alt = title;
+        lbTitle.textContent = title;
+        lbPdf.href = pdf;
+        lightbox.classList.add('open');
+        document.body.style.overflow = 'hidden';
+      }
+
+      function closeLightbox() {
+        lightbox.classList.remove('open');
+        document.body.style.overflow = '';
+      }
+
+      document.querySelectorAll('[data-lightbox-src]').forEach(el => {
+        el.addEventListener('click', e => {
+          e.preventDefault();
+          openLightbox(el.dataset.lightboxSrc, el.dataset.lightboxPdf, el.dataset.lightboxTitle);
+        });
+      });
+      lbClose.addEventListener('click', closeLightbox);
+      lightbox.addEventListener('click', e => { if (e.target === lightbox) closeLightbox(); });
+      document.addEventListener('keydown', e => { if (e.key === 'Escape' && lightbox.classList.contains('open')) closeLightbox(); });
+
+      /* Helper for SVG creation & number formatting */
+      const SVG_NS = 'http://www.w3.org/2000/svg';
+      function svgEl(tag, attrs = {}, textContent = null) {
+        const el = document.createElementNS(SVG_NS, tag);
+        for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, String(v));
+        if (textContent !== null) el.textContent = textContent;
+        return el;
+      }
+      function fmtInt(n) { return Math.round(n).toLocaleString('en-US'); }
+
+      /* ===================================================================
+         3. INTERACTIVE EXPLORER 1: CS2 FOURIER COMPRESSION (SVG)
+         =================================================================== */
+      const cs2 = DATA.cs2;
+      const kValues = cs2.k_values; // [1, 2, 3, 4, 5, 10, 20]
+      const kSlider = document.getElementById('kSlider');
+      const kLabel = document.getElementById('kLabel');
+      const kTicks = document.getElementById('kTicks');
+      const toggleRaw = document.getElementById('toggleRaw');
+      const toggleLowpass = document.getElementById('toggleLowpass');
+      const toggleWeekend = document.getElementById('toggleWeekend');
+      const cs2Energy = document.getElementById('cs2Energy');
+      const cs2Comp = document.getElementById('cs2Comp');
+      const cs2Rmse = document.getElementById('cs2Rmse');
+      const cs2Mape = document.getElementById('cs2Mape');
+      const cs2Svg = document.getElementById('cs2Svg');
+      const cs2Tooltip = document.getElementById('cs2Tooltip');
+      const cs2Stage = document.getElementById('cs2Stage');
+
+      kValues.forEach((kv, idx) => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.textContent = 'K=' + kv;
+        b.dataset.idx = String(idx);
+        b.addEventListener('click', () => {
+          kSlider.value = String(idx);
+          renderCs2();
+        });
+        kTicks.appendChild(b);
+      });
+
+      const CS2_W = 920, CS2_H = 340;
+      const CS2_M = { top: 20, right: 24, bottom: 42, left: 66 };
+      const CS2_PW = CS2_W - CS2_M.left - CS2_M.right;
+      const CS2_PH = CS2_H - CS2_M.top - CS2_M.bottom;
+      const CS2_YMIN = 250000, CS2_YMAX = 1380000;
+
+      function cs2X(i) { return CS2_M.left + (i / (cs2.raw.length - 1)) * CS2_PW; }
+      function cs2Y(v) { return CS2_M.top + (1 - (v - CS2_YMIN) / (CS2_YMAX - CS2_YMIN)) * CS2_PH; }
+      function buildPath(arr, xFn, yFn) {
+        return arr.map((v, i) => (i === 0 ? 'M' : 'L') + xFn(i).toFixed(2) + ',' + yFn(v).toFixed(2)).join(' ');
+      }
+
+      // Compute weekend contiguous spans
+      const wkSpans = [];
+      let wStart = null;
+      cs2.is_weekend.forEach((flag, i) => {
+        if (flag && wStart === null) wStart = i;
+        if (!flag && wStart !== null) { wkSpans.push([wStart, i - 1]); wStart = null; }
+      });
+      if (wStart !== null) wkSpans.push([wStart, cs2.is_weekend.length - 1]);
+
+      // Build static SVG layers once, then update dynamic paths smoothly
+      const cs2WeekendG = svgEl('g');
+      wkSpans.forEach(([s, e]) => {
+        cs2WeekendG.appendChild(svgEl('rect', {
+          x: cs2X(s).toFixed(2),
+          y: CS2_M.top,
+          width: Math.max(1, cs2X(e) - cs2X(s)).toFixed(2),
+          height: CS2_PH,
+          fill: '#88CCEE',
+          'fill-opacity': '0.16'
+        }));
+      });
+
+      const cs2GridG = svgEl('g');
+      [300000, 500000, 700000, 900000, 1100000, 1300000].forEach(val => {
+        const y = cs2Y(val);
+        cs2GridG.appendChild(svgEl('line', {
+          x1: CS2_M.left, x2: CS2_W - CS2_M.right, y1: y, y2: y,
+          stroke: '#E2E6EC', 'stroke-dasharray': '3,3', 'stroke-width': 0.9
+        }));
+        cs2GridG.appendChild(svgEl('text', {
+          x: CS2_M.left - 10, y: y + 4, 'text-anchor': 'end',
+          fill: '#525D6B', 'font-family': 'IBM Plex Mono, monospace', 'font-size': '11'
+        }, (val / 1e6).toFixed(1) + 'M'));
+      });
+
+      // X-axis midnight markers
+      for (let i = 0; i < cs2.iso_utc.length; i++) {
+        if (cs2.iso_utc[i].includes('T00:00:00')) {
+          const x = cs2X(i);
+          cs2GridG.appendChild(svgEl('line', {
+            x1: x, x2: x, y1: CS2_M.top, y2: CS2_H - CS2_M.bottom,
+            stroke: '#E2E6EC', 'stroke-dasharray': '3,3', 'stroke-width': 0.8
+          }));
+          cs2GridG.appendChild(svgEl('text', {
+            x: x, y: CS2_H - CS2_M.bottom + 18, 'text-anchor': 'middle',
+            fill: '#525D6B', 'font-family': 'IBM Plex Sans, sans-serif', 'font-size': '11'
+          }, cs2.short_days[i]));
+        }
+      }
+
+      // Axes border
+      cs2GridG.appendChild(svgEl('line', {
+        x1: CS2_M.left, x2: CS2_W - CS2_M.right, y1: CS2_H - CS2_M.bottom, y2: CS2_H - CS2_M.bottom,
+        stroke: '#161B22', 'stroke-width': 0.9
+      }));
+      cs2GridG.appendChild(svgEl('line', {
+        x1: CS2_M.left, x2: CS2_M.left, y1: CS2_M.top, y2: CS2_H - CS2_M.bottom,
+        stroke: '#161B22', 'stroke-width': 0.9
+      }));
+      cs2GridG.appendChild(svgEl('text', {
+        x: 16, y: CS2_M.top + CS2_PH / 2, 'text-anchor': 'middle',
+        transform: `rotate(-90 16 ${CS2_M.top + CS2_PH / 2})`,
+        fill: '#525D6B', 'font-family': 'IBM Plex Sans, sans-serif', 'font-size': '11.5'
+      }, 'Concurrent Players'));
+
+      const cs2RawPath = svgEl('path', {
+        d: buildPath(cs2.raw, cs2X, cs2Y),
+        fill: 'none', stroke: '#666666', 'stroke-width': 1.5, 'stroke-opacity': 0.78
+      });
+      const cs2LpPath = svgEl('path', {
+        d: buildPath(cs2.lowpass, cs2X, cs2Y),
+        fill: 'none', stroke: '#CC6677', 'stroke-width': 2.1, 'stroke-dasharray': '6,4'
+      });
+      const cs2ReconPath = svgEl('path', {
+        d: '', fill: 'none', stroke: '#44AA99', 'stroke-width': 2.35
+      });
+
+      const cs2HoverLine = svgEl('line', {
+        x1: 0, x2: 0, y1: CS2_M.top, y2: CS2_H - CS2_M.bottom,
+        stroke: '#332288', 'stroke-width': 1, 'stroke-dasharray': '2,2', visibility: 'hidden'
+      });
+      const cs2HoverDot = svgEl('circle', {
+        cx: 0, cy: 0, r: 4.5, fill: '#44AA99', stroke: '#FFFFFF', 'stroke-width': 1.5, visibility: 'hidden'
+      });
+      const cs2RawDot = svgEl('circle', {
+        cx: 0, cy: 0, r: 3.5, fill: '#666666', stroke: '#FFFFFF', 'stroke-width': 1.2, visibility: 'hidden'
+      });
+      const cs2HitRect = svgEl('rect', {
+        x: CS2_M.left, y: CS2_M.top, width: CS2_PW, height: CS2_PH, fill: 'transparent', cursor: 'crosshair'
+      });
+
+      cs2Svg.append(cs2WeekendG, cs2GridG, cs2RawPath, cs2LpPath, cs2ReconPath, cs2HoverLine, cs2RawDot, cs2HoverDot, cs2HitRect);
+
+      let activeCs2Key = '4';
+
+      function renderCs2() {
+        const idx = parseInt(kSlider.value, 10);
+        const kv = kValues[idx];
+        activeCs2Key = String(kv);
+        const rec = cs2.reconstructions[activeCs2Key];
+
+        kLabel.textContent = `K = ${kv} ${kv === 1 ? 'wave' : 'waves'} (${rec.real_params} / ${cs2.n_total} numbers)`;
+        cs2Energy.textContent = `${rec.r2.toFixed(4)} (${rec.energy_pct.toFixed(2)}%)`;
+        cs2Comp.textContent = `${rec.compression_pct.toFixed(2)}%`;
+        cs2Rmse.textContent = `${fmtInt(rec.rmse)} players`;
+        cs2Mape.textContent = `${rec.mape_pct.toFixed(2)}%`;
+
+        cs2ReconPath.setAttribute('d', buildPath(rec.values, cs2X, cs2Y));
+        cs2RawPath.setAttribute('visibility', toggleRaw.checked ? 'visible' : 'hidden');
+        cs2LpPath.setAttribute('visibility', toggleLowpass.checked ? 'visible' : 'hidden');
+        cs2WeekendG.setAttribute('visibility', toggleWeekend.checked ? 'visible' : 'hidden');
+
+        Array.from(kTicks.children).forEach((b, i) => b.classList.toggle('active', i === idx));
+      }
+
+      kSlider.addEventListener('input', renderCs2);
+      toggleRaw.addEventListener('change', renderCs2);
+      toggleLowpass.addEventListener('change', renderCs2);
+      toggleWeekend.addEventListener('change', renderCs2);
+      renderCs2();
+
+      function handleCs2Hover(clientX) {
+        const rect = cs2Svg.getBoundingClientRect();
+        const svgX = ((clientX - rect.left) / rect.width) * CS2_W;
+        const frac = Math.min(1, Math.max(0, (svgX - CS2_M.left) / CS2_PW));
+        const i = Math.round(frac * (cs2.raw.length - 1));
+        const rec = cs2.reconstructions[activeCs2Key];
+        const x = cs2X(i);
+        const yRec = cs2Y(rec.values[i]);
+        const yRaw = cs2Y(cs2.raw[i]);
+
+        cs2HoverLine.setAttribute('x1', x);
+        cs2HoverLine.setAttribute('x2', x);
+        cs2HoverLine.setAttribute('visibility', 'visible');
+        cs2HoverDot.setAttribute('cx', x);
+        cs2HoverDot.setAttribute('cy', yRec);
+        cs2HoverDot.setAttribute('visibility', 'visible');
+        cs2RawDot.setAttribute('cx', x);
+        cs2RawDot.setAttribute('cy', yRaw);
+        cs2RawDot.setAttribute('visibility', toggleRaw.checked ? 'visible' : 'hidden');
+
+        const err = rec.values[i] - cs2.raw[i];
+        const sign = err >= 0 ? '+' : '';
+        cs2Tooltip.innerHTML =
+          `<strong>${cs2.labels[i]}</strong><br>` +
+          `Raw hourly:  ${fmtInt(cs2.raw[i])}<br>` +
+          `Top-${activeCs2Key} model: ${fmtInt(rec.values[i])} (${sign}${fmtInt(err)})<br>` +
+          `Low-pass:    ${fmtInt(cs2.lowpass[i])}`;
+        cs2Tooltip.classList.add('visible');
+
+        const stageRect = cs2Stage.getBoundingClientRect();
+        const pxX = (x / CS2_W) * rect.width;
+        const pxY = (Math.min(yRec, yRaw) / CS2_H) * rect.height;
+        const flip = pxX > stageRect.width * 0.65;
+        cs2Tooltip.style.left = (flip ? pxX - cs2Tooltip.offsetWidth - 14 : pxX + 14) + 'px';
+        cs2Tooltip.style.top = Math.max(8, pxY - 24) + 'px';
+      }
+
+      cs2HitRect.addEventListener('mousemove', e => handleCs2Hover(e.clientX));
+      cs2HitRect.addEventListener('mouseleave', () => {
+        cs2HoverLine.setAttribute('visibility', 'hidden');
+        cs2HoverDot.setAttribute('visibility', 'hidden');
+        cs2RawDot.setAttribute('visibility', 'hidden');
+        cs2Tooltip.classList.remove('visible');
+      });
+
+      /* ===================================================================
+         4. INTERACTIVE EXPLORER 2: ELDEN RING ODE DECAY & SCALE TOGGLE
+         =================================================================== */
+      const er = DATA.elden_ring;
+      const pts = er.points;
+      const P0 = er.p0;
+      const presetUnwBtn = document.getElementById('presetUnw');
+      const presetLogBtn = document.getElementById('presetLog');
+      const scaleLinearBtn = document.getElementById('scaleLinear');
+      const scaleLogBtn = document.getElementById('scaleLog');
+      const resetOdeBtn = document.getElementById('resetOdeBtn');
+      const kOdeSlider = document.getElementById('kOdeSlider');
+      const peqSlider = document.getElementById('peqSlider');
+      const kOdeVal = document.getElementById('kOdeVal');
+      const peqVal = document.getElementById('peqVal');
+      const odeHalfLife = document.getElementById('odeHalfLife');
+      const odeR2 = document.getElementById('odeR2');
+      const odeRmse = document.getElementById('odeRmse');
+      const odeMape = document.getElementById('odeMape');
+      const erSvg = document.getElementById('erSvg');
+      const erTooltip = document.getElementById('erTooltip');
+      const erStage = document.getElementById('erStage');
+
+      let activePreset = 'unweighted';
+      let activeScale = 'linear';
+      let curK = er.unweighted.k;
+      let curPeq = er.unweighted.p_eq;
+
+      const ER_W = 920, ER_H = 350;
+      const ER_M = { top: 22, right: 28, bottom: 44, left: 72 };
+      const ER_PW = ER_W - ER_M.left - ER_M.right;
+      const ER_PH = ER_H - ER_M.top - ER_M.bottom;
+      const ER_TMAX = 8.35;
+
+      function erX(t) { return ER_M.left + (t / ER_TMAX) * ER_PW; }
+      function erY(val) {
+        if (activeScale === 'linear') {
+          const yMin = 0, yMax = 1040000;
+          return ER_M.top + (1 - (val - yMin) / (yMax - yMin)) * ER_PH;
+        } else {
+          const logMin = Math.log10(20000), logMax = Math.log10(1250000);
+          const lv = Math.log10(Math.max(val, 15000));
+          return ER_M.top + (1 - (lv - logMin) / (logMax - logMin)) * ER_PH;
+        }
+      }
+
+      function evalOde(t, k, peq) {
+        return peq + (P0 - peq) * Math.exp(-k * t);
+      }
+
+      function computeOdeStats(k, peq) {
+        const yTrue = pts.map(p => p.players);
+        const yPred = pts.map(p => evalOde(p.t_months, k, peq));
+        const meanY = yTrue.reduce((a, b) => a + b, 0) / yTrue.length;
+        let ssRes = 0, ssTot = 0, sumAbsPct = 0;
+        for (let i = 0; i < yTrue.length; i++) {
+          const d = yTrue[i] - yPred[i];
+          ssRes += d * d;
+          ssTot += (yTrue[i] - meanY) * (yTrue[i] - meanY);
+          sumAbsPct += Math.abs(d / yTrue[i]);
+        }
+        return {
+          r2: 1 - ssRes / ssTot,
+          rmse: Math.sqrt(ssRes / yTrue.length),
+          mape: (sumAbsPct / yTrue.length) * 100,
+          halfLifeMo: Math.log(2) / k,
+          yPred
+        };
+      }
+
+      function renderEr() {
+        kOdeVal.textContent = curK.toFixed(3);
+        peqVal.textContent = fmtInt(curPeq);
+
+        const st = computeOdeStats(curK, curPeq);
+        odeHalfLife.textContent = `${st.halfLifeMo.toFixed(3)} mo (${(st.halfLifeMo * 30.4375).toFixed(1)} d)`;
+        odeR2.textContent = st.r2.toFixed(4);
+        odeRmse.textContent = `${fmtInt(st.rmse)} players`;
+        odeMape.textContent = `${st.mape.toFixed(2)}%`;
+
+        while (erSvg.firstChild) erSvg.removeChild(erSvg.firstChild);
+
+        // Gridlines & Y labels
+        const yTicks = activeScale === 'linear'
+          ? [0, 200000, 400000, 600000, 800000, 1000000]
+          : [25000, 50000, 100000, 250000, 500000, 1000000];
+
+        yTicks.forEach(val => {
+          const y = erY(val);
+          erSvg.appendChild(svgEl('line', {
+            x1: ER_M.left, x2: ER_W - ER_M.right, y1: y, y2: y,
+            stroke: '#E2E6EC', 'stroke-dasharray': '3,3', 'stroke-width': 0.9
+          }));
+          const lbl = val >= 1000000 ? '1.0M' : val === 0 ? '0' : (val / 1000) + 'k';
+          erSvg.appendChild(svgEl('text', {
+            x: ER_M.left - 10, y: y + 4, 'text-anchor': 'end',
+            fill: '#525D6B', 'font-family': 'IBM Plex Mono, monospace', 'font-size': '11'
+          }, lbl));
+        });
+
+        // X ticks (fractional months 0..8)
+        for (let m = 0; m <= 8; m++) {
+          const x = erX(m);
+          erSvg.appendChild(svgEl('line', {
+            x1: x, x2: x, y1: ER_M.top, y2: ER_H - ER_M.bottom,
+            stroke: '#E2E6EC', 'stroke-dasharray': '3,3', 'stroke-width': 0.8
+          }));
+          erSvg.appendChild(svgEl('text', {
+            x: x, y: ER_H - ER_M.bottom + 18, 'text-anchor': 'middle',
+            fill: '#525D6B', 'font-family': 'IBM Plex Mono, monospace', 'font-size': '11'
+          }, m + ' mo'));
+        }
+
+        // Axes
+        erSvg.appendChild(svgEl('line', {
+          x1: ER_M.left, x2: ER_W - ER_M.right, y1: ER_H - ER_M.bottom, y2: ER_H - ER_M.bottom,
+          stroke: '#161B22', 'stroke-width': 0.9
+        }));
+        erSvg.appendChild(svgEl('line', {
+          x1: ER_M.left, x2: ER_M.left, y1: ER_M.top, y2: ER_H - ER_M.bottom,
+          stroke: '#161B22', 'stroke-width': 0.9
+        }));
+        erSvg.appendChild(svgEl('text', {
+          x: ER_M.left + ER_PW / 2, y: ER_H - 6, 'text-anchor': 'middle',
+          fill: '#525D6B', 'font-family': 'IBM Plex Sans, sans-serif', 'font-size': '11.5'
+        }, 'Exact Elapsed Time Since Mar 2022 Launch Peak (fractional months)'));
+        erSvg.appendChild(svgEl('text', {
+          x: 16, y: ER_M.top + ER_PH / 2, 'text-anchor': 'middle',
+          transform: `rotate(-90 16 ${ER_M.top + ER_PH / 2})`,
+          fill: '#525D6B', 'font-family': 'IBM Plex Sans, sans-serif', 'font-size': '11.5'
+        }, activeScale === 'linear' ? 'Monthly Peak Players' : 'Monthly Peak Players (log scale)'));
+
+        // Equilibrium horizontal reference line
+        const yEq = erY(Math.max(curPeq, activeScale === 'log' ? 20000 : 0));
+        if (curPeq > 0 && yEq <= ER_H - ER_M.bottom && yEq >= ER_M.top) {
+          erSvg.appendChild(svgEl('line', {
+            x1: ER_M.left, x2: ER_W - ER_M.right, y1: yEq, y2: yEq,
+            stroke: '#44AA99', 'stroke-width': 1.5, 'stroke-dasharray': '5,4'
+          }));
+          erSvg.appendChild(svgEl('text', {
+            x: ER_W - ER_M.right - 6, y: Math.max(ER_M.top + 14, yEq - 6), 'text-anchor': 'end',
+            fill: '#44AA99', 'font-family': 'IBM Plex Mono, monospace', 'font-size': '11', 'font-weight': '500'
+          }, `Equilibrium P_eq = ${fmtInt(curPeq)}`));
+        }
+
+        // Dense reference curve for the OTHER preset (subtle comparison)
+        const refPreset = activePreset === 'unweighted' ? er.logspace : er.unweighted;
+        const refColor = activePreset === 'unweighted' ? '#44AA99' : '#332288';
+        const nDense = 160;
+        let refD = '', curD = '';
+        for (let i = 0; i <= nDense; i++) {
+          const t = (i / nDense) * ER_TMAX;
+          const x = erX(t);
+          const yRef = erY(evalOde(t, refPreset.k, refPreset.p_eq));
+          const yCur = erY(evalOde(t, curK, curPeq));
+          refD += (i === 0 ? 'M' : 'L') + x.toFixed(2) + ',' + yRef.toFixed(2) + ' ';
+          curD += (i === 0 ? 'M' : 'L') + x.toFixed(2) + ',' + yCur.toFixed(2) + ' ';
+        }
+        erSvg.appendChild(svgEl('path', {
+          d: refD, fill: 'none', stroke: refColor, 'stroke-width': 1.6, 'stroke-dasharray': '4,4', 'stroke-opacity': 0.55
+        }));
+        erSvg.appendChild(svgEl('path', {
+          d: curD, fill: 'none', stroke: activePreset === 'unweighted' ? '#332288' : '#44AA99', 'stroke-width': 2.6
+        }));
+
+        // Half-life marker on active curve
+        const tHalf = st.halfLifeMo;
+        if (tHalf <= ER_TMAX) {
+          const pHalf = evalOde(tHalf, curK, curPeq);
+          const hx = erX(tHalf), hy = erY(pHalf);
+          erSvg.appendChild(svgEl('line', {
+            x1: hx, x2: hx, y1: hy, y2: ER_H - ER_M.bottom,
+            stroke: '#332288', 'stroke-width': 1, 'stroke-dasharray': '2,3', 'stroke-opacity': 0.65
+          }));
+          erSvg.appendChild(svgEl('rect', {
+            x: hx - 4, y: hy - 4, width: 8, height: 8,
+            transform: `rotate(45 ${hx} ${hy})`,
+            fill: '#332288', stroke: '#FFFFFF', 'stroke-width': 1.2
+          }));
+          erSvg.appendChild(svgEl('text', {
+            x: hx + 12, y: hy + 4,
+            fill: '#332288', 'font-family': 'IBM Plex Mono, monospace', 'font-size': '11', 'font-weight': '600'
+          }, `t_1/2 = ${tHalf.toFixed(2)} mo`));
+        }
+
+        // Observed monthly points with residual drop lines & interactive hover
+        pts.forEach((pt, idx) => {
+          const x = erX(pt.t_months);
+          const yObs = erY(pt.players);
+          const yMod = erY(st.yPred[idx]);
+          erSvg.appendChild(svgEl('line', {
+            x1: x, x2: x, y1: yObs, y2: yMod,
+            stroke: '#882255', 'stroke-width': 1.2, 'stroke-opacity': 0.55
+          }));
+          const dot = svgEl('circle', {
+            cx: x, cy: yObs, r: 6.2,
+            fill: '#CC6677', stroke: '#FFFFFF', 'stroke-width': 1.8, cursor: 'pointer'
+          });
+          dot.addEventListener('mouseenter', () => {
+            dot.setAttribute('r', '8');
+            const pred = st.yPred[idx];
+            const pctErr = ((pred - pt.players) / pt.players) * 100;
+            const sign = pctErr >= 0 ? '+' : '';
+            erTooltip.innerHTML =
+              `<strong>${pt.year_month} (t = ${pt.t_months.toFixed(3)} mo)</strong><br>` +
+              `Observed:   ${fmtInt(pt.players)} players<br>` +
+              `Model pred: ${fmtInt(pred)} players<br>` +
+              `Error:      ${sign}${pctErr.toFixed(1)}%`;
+            erTooltip.classList.add('visible');
+            const rect = erSvg.getBoundingClientRect();
+            const stageRect = erStage.getBoundingClientRect();
+            const pxX = (x / ER_W) * rect.width;
+            const pxY = (yObs / ER_H) * rect.height;
+            const flip = pxX > stageRect.width * 0.65;
+            erTooltip.style.left = (flip ? pxX - erTooltip.offsetWidth - 14 : pxX + 14) + 'px';
+            erTooltip.style.top = Math.max(8, pxY - 28) + 'px';
+          });
+          dot.addEventListener('mouseleave', () => {
+            dot.setAttribute('r', '6.2');
+            erTooltip.classList.remove('visible');
+          });
+          erSvg.appendChild(dot);
+        });
+      }
+
+      function applyPreset(name) {
+        activePreset = name;
+        const src = name === 'unweighted' ? er.unweighted : er.logspace;
+        curK = src.k;
+        curPeq = src.p_eq;
+        kOdeSlider.value = curK.toFixed(3);
+        peqSlider.value = String(Math.round(curPeq / 250) * 250);
+        presetUnwBtn.classList.toggle('active', name === 'unweighted');
+        presetLogBtn.classList.toggle('active', name === 'logspace');
+        renderEr();
+      }
+
+      presetUnwBtn.addEventListener('click', () => applyPreset('unweighted'));
+      presetLogBtn.addEventListener('click', () => applyPreset('logspace'));
+      resetOdeBtn.addEventListener('click', () => applyPreset(activePreset));
+
+      scaleLinearBtn.addEventListener('click', () => {
+        activeScale = 'linear';
+        scaleLinearBtn.classList.add('active');
+        scaleLogBtn.classList.remove('active');
+        renderEr();
+      });
+      scaleLogBtn.addEventListener('click', () => {
+        activeScale = 'log';
+        scaleLogBtn.classList.add('active');
+        scaleLinearBtn.classList.remove('active');
+        renderEr();
+      });
+
+      kOdeSlider.addEventListener('input', () => {
+        curK = parseFloat(kOdeSlider.value);
+        renderEr();
+      });
+      peqSlider.addEventListener('input', () => {
+        curPeq = parseFloat(peqSlider.value);
+        renderEr();
+      });
+
+      applyPreset('unweighted');
+    })();
+  </script>
+</body>
+</html>

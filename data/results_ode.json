@@ -1,0 +1,138 @@
+{
+  "fit_window_start": "2022-03",
+  "fit_window_end": "2022-11",
+  "n_fit": 9,
+  "p0_launch_peak": 952523.0,
+  "unweighted_fit": {
+    "k": 0.817927280867638,
+    "se_k": 0.03217859237463017,
+    "p_eq": 29098.199281531884,
+    "se_p_eq": 7666.955364404876,
+    "p0": 952523.0,
+    "half_life_months": 0.8474435280171497,
+    "se_half_life_months": 0.03333980964622608,
+    "metrics": {
+      "r2": 0.9978724103066119,
+      "rmse": 13448.976041422391,
+      "mae": 10954.148678843234,
+      "mape_pct": 13.339268900541501,
+      "max_abs_resid": 26533.33370489115
+    }
+  },
+  "logspace_fit": {
+    "k": 0.9239529288017472,
+    "se_k": 0.035211762312746774,
+    "p_eq": 37429.66947258741,
+    "se_p_eq": 2124.28602435477,
+    "p0": 952523.0,
+    "half_life_months": 0.7501975035231194,
+    "se_half_life_months": 0.028589958815250567,
+    "log_rmse": 0.08235260394405886,
+    "metrics": {
+      "r2": 0.9945726615289254,
+      "rmse": 21480.220461259,
+      "mae": 10553.768519726307,
+      "mape_pct": 6.599662012523244,
+      "max_abs_resid": 62543.53432760842
+    }
+  },
+  "log_linearized_ols": {
+    "peq_used": 29098.199281531884,
+    "k_ols": 0.6033363983539729,
+    "r2_linear": 0.9322867879829771
+  },
+  "free_p0_fit": {
+    "k": 0.8230130455697886,
+    "half_life_months": 0.8422067964670784,
+    "p_eq": 29352.918025993316,
+    "p0_free": 958892.84295676,
+    "metrics": {
+      "r2": 0.9979274309127235,
+      "rmse": 13273.938132884927,
+      "mae": 11405.091396444459,
+      "mape_pct": 13.14073566365574,
+      "max_abs_resid": 25707.913600789674
+    }
+  },
+  "window_stability": [
+    {
+      "n_months": 7,
+      "end_month": "2022-09",
+      "unw_k": 0.8039,
+      "unw_half_life_mo": 0.862,
+      "unw_p_eq": 23200.0,
+      "log_k": 0.9308,
+      "log_half_life_mo": 0.745,
+      "log_p_eq": 38284.0
+    },
+    {
+      "n_months": 8,
+      "end_month": "2022-10",
+      "unw_k": 0.8135,
+      "unw_half_life_mo": 0.852,
+      "unw_p_eq": 27299.0,
+      "log_k": 0.9313,
+      "log_half_life_mo": 0.744,
+      "log_p_eq": 38361.0
+    },
+    {
+      "n_months": 9,
+      "end_month": "2022-11",
+      "unw_k": 0.8179,
+      "unw_half_life_mo": 0.847,
+      "unw_p_eq": 29098.0,
+      "log_k": 0.924,
+      "log_half_life_mo": 0.75,
+      "log_p_eq": 37430.0
+    }
+  ],
+  "out_of_sample": {
+    "n_oos_months": 46,
+    "oos_start": "2022-12",
+    "oos_end": "2026-09",
+    "all_oos_min": 34628.0,
+    "all_oos_median": 58590.0,
+    "all_oos_mean": 88837.82608695653,
+    "all_oos_max": 780786.0,
+    "all_oos_max_month": "2024-06",
+    "shock_threshold_players": 100000.0,
+    "n_shock_months": 6,
+    "n_quiet_months": 40,
+    "quiet_median_players": 56312.5,
+    "quiet_q25_players": 47702.75,
+    "quiet_q75_players": 74484.0,
+    "quiet_mean_players": 59618.3,
+    "quiet_rmse_vs_unw": 34503.93221055069,
+    "quiet_mae_vs_unw": 30500.892947622902,
+    "quiet_rmse_vs_log": 27437.22236465792,
+    "quiet_mae_vs_log": 22523.28341691424,
+    "top_shock_months": [
+      {
+        "year_month": "2024-06",
+        "players": 780786
+      },
+      {
+        "year_month": "2024-07",
+        "players": 431218
+      },
+      {
+        "year_month": "2024-08",
+        "players": 162341
+      },
+      {
+        "year_month": "2024-03",
+        "players": 111914
+      },
+      {
+        "year_month": "2024-02",
+        "players": 108636
+      },
+      {
+        "year_month": "2023-01",
+        "players": 106913
+      }
+    ]
+  },
+  "figure_pdf": "figures/fig2_elden_ring_ode_decay.pdf",
+  "figure_png": "figures/fig2_elden_ring_ode_decay.png"
+}

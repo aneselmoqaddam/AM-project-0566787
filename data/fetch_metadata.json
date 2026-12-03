@@ -1,0 +1,62 @@
+{
+  "fetched_utc": "2026-12-02T18:15:47.197370+00:00",
+  "apps": {
+    "cs2": {
+      "name": "Counter-Strike 2",
+      "appid": 730,
+      "url": "https://steamcharts.com/app/730/chart-data.json",
+      "raw_rows": 951
+    },
+    "elden_ring": {
+      "name": "Elden Ring",
+      "appid": 1245620,
+      "url": "https://steamcharts.com/app/1245620/chart-data.json",
+      "raw_rows": 836
+    }
+  },
+  "cs2_hourly_diagnostics": {
+    "raw_hourly_rows": 720,
+    "raw_dt_min_hr": 0.9631,
+    "raw_dt_mean_hr": 1.0,
+    "raw_dt_max_hr": 1.0369,
+    "clean_rows": 672,
+    "clean_start_utc": "2026-11-04T18:00:00+00:00",
+    "clean_end_utc": "2026-12-02T17:00:00+00:00",
+    "anomaly_count": 3,
+    "anomalies": [
+      {
+        "hour_index": 9,
+        "timestamp_utc": "2026-11-05T03:00:00+00:00",
+        "day_of_week": "Thursday",
+        "players": 294786.73,
+        "rel_local_drop": 0.2516,
+        "is_anomaly_drop": true
+      },
+      {
+        "hour_index": 149,
+        "timestamp_utc": "2026-11-10T23:00:00+00:00",
+        "day_of_week": "Tuesday",
+        "players": 396714.46,
+        "rel_local_drop": 0.2863,
+        "is_anomaly_drop": true
+      },
+      {
+        "hour_index": 317,
+        "timestamp_utc": "2026-11-17T23:00:00+00:00",
+        "day_of_week": "Tuesday",
+        "players": 268816.41,
+        "rel_local_drop": 0.4832,
+        "is_anomaly_drop": true
+      }
+    ]
+  },
+  "elden_ring_monthly_diagnostics": {
+    "monthly_rows": 56,
+    "first_month": "2022-02",
+    "last_month": "2026-09",
+    "t0_utc": "2022-03-01T00:00:00+00:00",
+    "p0_launch_peak": 952523.0,
+    "fit_window_rows": 9,
+    "out_of_sample_rows": 46
+  }
+}
