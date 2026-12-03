@@ -105,8 +105,54 @@ Release-driven games follow a very different calendar. Elden Ring's launch peak 
 
 ## Repository structure
 
+## Repository structure
 
+```text
+├── README.md                              # Project documentation, methodology, findings, and website URL
+├── .gitignore                             # Excludes virtual environments, Python caches, and OS/editor clutter
+├── requirements.txt                       # Python dependencies (numpy, matplotlib, requests)
+├── data/
+│   ├── cs2_raw.csv                        # Frozen raw SteamCharts JSON snapshot for Counter-Strike 2 (951 rows)
+│   ├── cs2_hourly_clean.csv               # Uniform 1.0000h UTC grid for Counter-Strike 2 (N = 672, 4 weeks)
+│   ├── elden_ring_raw.csv                 # Frozen raw SteamCharts JSON snapshot for Elden Ring (836 rows)
+│   ├── elden_ring_monthly_clean.csv       # 56 monthly peak records for Elden Ring with exact fractional months
+│   ├── fetch_metadata.json                # Snapshot capture timestamp (2026-12-02 18:15:47 UTC) and diagnostics
+│   ├── results_fourier.json               # Saved numerical summary for Analysis 1 (Fourier analysis)
+│   └── results_ode.json                   # Saved numerical summary for Analysis 2 (First-order linear ODE)
+├── src/
+│   ├── fetch_data.py                      # Fetches SteamCharts JSON endpoints and exports raw/cleaned CSVs
+│   ├── analysis_fourier.py                # Analysis 1: DFT spectrum, low-pass filter, Top-K compression & Figure 1
+│   ├── analysis_ode.py                    # Analysis 2: First-order linear ODE fits, slope field, OOS test & Figure 2
+│   ├── export_web_data.py                 # Exports precomputed real data arrays for the interactive web charts
+│   └── run_all.py                         # Single-command runner for both analyses (frozen CSVs or --refetch)
+├── figures/
+│   ├── fig1_cs2_fourier_analysis.pdf      # Exported vector PDF figure for Analysis 1
+│   ├── fig1_cs2_fourier_analysis.png      # High-DPI PNG copy of Figure 1
+│   ├── fig2_elden_ring_ode_decay.pdf      # Exported vector PDF figure for Analysis 2
+│   └── fig2_elden_ring_ode_decay.png      # High-DPI PNG copy of Figure 2
+└── docs/
+    ├── index.html                         # Interactive project website (GitHub Pages entry point)
+    └── assets/
+        ├── fig1_cs2_fourier_analysis.pdf  # Downloadable vector PDF copy of Figure 1 for the website
+        ├── fig1_cs2_fourier_analysis.png  # Displayed PNG copy of Figure 1 for the website
+        ├── fig2_elden_ring_ode_decay.pdf  # Downloadable vector PDF copy of Figure 2 for the website
+        ├── fig2_elden_ring_ode_decay.png  # Displayed PNG copy of Figure 2 for the website
+        ├── web_data.json                  # Precomputed real time-series JSON used by the web explorers
+        └── web_data.js                    # JS data wrapper enabling both local file:// and GitHub Pages loading
 
+```
 ## Website URL
 
 
+
+## Replicability
+
+Install the dependencies and run the scripts from the repository root:
+
+```bash
+pip install -r requirements.txt
+python src/run_all.py             # Reproduces both analyses and figures from the frozen Dec 2 CSVs
+python src/export_web_data.py     # Rebuilds the data files used by the interactive website
+python src/fetch_data.py          # Optional: extracts fresh live data from SteamCharts into data/
+python src/run_all.py --refetch   # Optional: extracts fresh data first, then re-runs both analyses
+```
