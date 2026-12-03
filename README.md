@@ -103,7 +103,6 @@ After distilling the raw player count numbers down into some clear metrics (e.g.
  
 Release-driven games follow a very different calendar. Elden Ring's launch peak cuts in half every 23 to 26 days and settles near a 37,000 players floor within a few months. Operations teams can rent extra cloud capacity for online features during launch month and step it down on a clear schedule instead of paying for unused servers half a year later. From a marketing standpoint, the analysis also shows that interest rarely rebounds on its own. Major jumps only appeared when outside catalysts arrived, whether through a major content expansion (e.g., "Shadow of the Erdtree" DLC) or Steam sales that kept calmer months near a 56,312 median. Product and marketing teams can use this information to properly time discounts and new content drops to extend the game's life cycle. 
 
-## Repository structure
 
 ## Repository structure
 
